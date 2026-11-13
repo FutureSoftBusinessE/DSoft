@@ -1362,6 +1362,7 @@ def crearCompania():
                 )
 
                 # 5. INSERT en cxcbformapag
+                # EFE - AL CONTADO
                 conn_company.execute(
                     text(
                         """
@@ -1374,6 +1375,421 @@ def crearCompania():
                         "ciacodigo": ciacodigo,
                         "factippag": "EFE",
                         "fordescri": "AL CONTADO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+                # 001 - OTROS CON UTILIZACION DEL SISTEMA FINANCIERO (CR)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "001",
+                        "fordescri": "OTROS CON UTILIZACION DEL SISTEMA FINANCIERO",
+                        "fordias": 0,
+                        "fortipo": "CR",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 002 - SIN UTILIZACION DEL SISTEMA FINANCIERO (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "002",
+                        "fordescri": "SIN UTILIZACION DEL SISTEMA FINANCIERO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 003 - COMPENSACION DE DEUDAS (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "003",
+                        "fordescri": "COMPENSACION DE DEUDAS",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 004 - TARJETA DE DEBITO (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "004",
+                        "fordescri": "TARJETA DE DEBITO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 005 - DINERO ELECTRONICO (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "005",
+                        "fordescri": "DINERO ELECTRONICO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 006 - TARJETA PREPAGO (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "006",
+                        "fordescri": "TARJETA PREPAGO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 007 - TARJETA DE CREDITO (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "007",
+                        "fordescri": "TARJETA DE CREDITO",
+                        "fordias": 0,
+                        "fortipo": "CC",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
+                # 008 - ENDOSO DE TITULOS (CC)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "008",
+                        "fordescri": "ENDOSO DE TITULOS",
                         "fordias": 0,
                         "fortipo": "CC",
                         "forcuotas": 1,

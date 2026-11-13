@@ -191,6 +191,9 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
   const [options, setOptions] = useState(row.artcodigo ? [row] : [])
   const [loading, setLoading] = useState(false)
 
+  // Sirve para que el useEffect no dispare una búsqueda extra al seleccionar.
+  const labelSeleccionado = row.artcodigo ? `${row.artcodigo || ""} - ${row.artdescri || ""}` : ""
+
   // Función reutilizable para buscar (con o sin filtro)
   const fetchProductos = async (filtro = "a") => {
     setLoading(true)
@@ -211,7 +214,9 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
 
   useEffect(() => {
     let active = true
-    if (!inputValue || inputValue.trim() === "") {
+    // si el input está vacío O si ya coincide con el label del artículo
+    // seleccionado (caso post-selección), NO buscar. Antes solo se cortaba con vacío.
+    if (!inputValue || inputValue.trim() === "" || inputValue === labelSeleccionado) {
       setLoading(false)
       setOptions(row.artcodigo ? [row] : [])
       return undefined
@@ -220,10 +225,14 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
     const fetchProductosDebounce = async () => {
       setLoading(true)
       try {
-        const response = await fetchwrapper(`/FacturaDesdeArticulosDF/getSpecificArticulo/${inputValue}`, {
-          method: "GET",
-          headers: { "Content-Type": "application/json" },
-        })
+        // enviar solo lo que el usuario escribió (trim) y encodeado.
+        const response = await fetchwrapper(
+          `/FacturaDesdeArticulosDF/getSpecificArticulo/${encodeURIComponent(inputValue.trim())}`,
+          {
+            method: "GET",
+            headers: { "Content-Type": "application/json" },
+          },
+        )
         const res = await response.json()
 
         if (active && res.data && res.data.length > 0) {
@@ -244,30 +253,28 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
       active = false
       clearTimeout(timer)
     }
-  }, [inputValue, row])
+  }, [inputValue, row, labelSeleccionado])
 
   return (
     <Autocomplete
       options={options}
       value={row.artcodigo ? row : null}
+      inputValue={inputValue}
       getOptionLabel={(opt) => `${opt.artcodigo || ""} - ${opt.artdescri || ""}`}
       filterOptions={(x) => x}
       loading={loading}
       onOpen={() => {
         if (options.length === 0 && !loading) fetchProductos("a")
       }}
-      onInputChange={(e, val) => setInputValue(val)}
+      onInputChange={(e, val, reason) => {
+        if (reason === "input" || reason === "clear") {
+          setInputValue(val)
+        }
+      }}
       onChange={(e, val) => {
         const newArr = [...productosAgregados]
         if (val) {
-          // Evaluación pura de frontend: si aplica, usa el sysiva, si no, es 0.
-          const aplicaIva =
-            val.artapliiva === "S" ||
-            val.artapliiva === "SI" ||
-            val.artapliiva === 1 ||
-            val.artapliiva === true ||
-            val.artapliiva === "-1" ||
-            val.artapliiva === -1
+          const aplicaIva = val.artapliiva !== "-1"
           const porcIva = aplicaIva ? Number(val.sysiva || 0) : 0
 
           newArr[index] = {
@@ -279,6 +286,9 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
             ivaPorcentaje: porcIva,
             peddetalleadicional: row.peddetalleadicional || "", // Mantener detalle adicional si existe
           }
+          // CAMBIO: sincronizar inputValue al label del seleccionado para que
+          // el useEffect NO dispare otra búsqueda con el label compuesto.
+          setInputValue(`${val.artcodigo || ""} - ${val.artdescri || ""}`)
         } else {
           newArr[index] = {
             isNew: true,
@@ -288,6 +298,8 @@ const ComboArticuloRow = ({ index, row, productosAgregados, setProductosAgregado
             ivaPorcentaje: 0,
             peddetalleadicional: "",
           }
+          // CAMBIO: al limpiar, inputValue vuelve a ""
+          setInputValue("")
         }
         setProductosAgregados(newArr)
       }}

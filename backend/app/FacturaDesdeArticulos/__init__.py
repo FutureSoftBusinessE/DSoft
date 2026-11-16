@@ -29,3 +29,4 @@ from app.FacturaDesdeArticulos import getCajas
 from app.FacturaDesdeArticulos import recuperarPayloadFactura
 from app.FacturaDesdeArticulos.utils import construir_payload_sri
 from app.FacturaDesdeArticulos import facturarProforma
+from app.FacturaDesdeArticulos import getProformaPDF

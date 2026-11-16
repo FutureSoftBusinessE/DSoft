@@ -386,6 +386,53 @@ const FacturaDesdeArticulosDF = () => {
     }
   }
 
+  const generatePDFProforma = async (row) => {
+    try {
+      setIsLoading(true)
+      Swal.fire({
+        title: "Generando PROFORMA...",
+        text: "Por favor espere",
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading(),
+      })
+
+      const response = await api.get(`/FacturaDesdeArticulos/getProformaPDF/${row.original.pednumped}`)
+      const data = response.data.data
+      const pdfBase64 = data.ridePDF
+
+      const byteString = atob(pdfBase64)
+      const byteArray = new Uint8Array(byteString.length)
+      for (let i = 0; i < byteString.length; i++) {
+        byteArray[i] = byteString.charCodeAt(i)
+      }
+      const blob = new Blob([byteArray], { type: "application/pdf" })
+
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = data.nombreArchivoDescargado
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      setIsLoading(false)
+      Swal.fire({
+        icon: "success",
+        title: "PROFORMA generada",
+        text: "El PDF se ha descargado correctamente",
+        confirmButtonText: "Aceptar",
+      })
+    } catch (error) {
+      setIsLoading(false)
+      Swal.fire({
+        icon: "error",
+        title: "Error al generar PROFORMA",
+        text: error.message || "Error desconocido",
+      })
+    }
+  }
+
   return (
     <ThemeProvider theme={theme}>
       <CustomBackdrop isLoading={isLoading} />
@@ -410,7 +457,7 @@ const FacturaDesdeArticulosDF = () => {
             errorMsgFilterSearch="Error en cargar datos"
             queryKeyModal="getAllFacturas"
             perPage={10}
-            rowActionsWidthTable={350}
+            rowActionsWidthTable={400}
             rowActions={(row) => {
               const buscarAction = selectedMenuInfo?.data?.barraAcciones?.find(
                 (action) => action?.acccaption === ACCIONES.BUSCAR,
@@ -448,6 +495,16 @@ const FacturaDesdeArticulosDF = () => {
                   },
                 },
               ]
+
+              // Botón GENERAR PDF PROFORMA (solo si ya tiene proforma asociada)
+              if (row.original.pednumped) {
+                actions.push({
+                  label: "GENERAR PDF PROFORMA",
+                  key: "PDF PROFORMA",
+                  icon: getIconComponent("FcFinePrint", "react-icons"),
+                  onClick: (row) => generatePDFProforma(row),
+                })
+              }
 
               // Botón EDITAR (solo si la proforma está pendiente 'P')
               if (editarAction && row.original.pedstatus === "P") {

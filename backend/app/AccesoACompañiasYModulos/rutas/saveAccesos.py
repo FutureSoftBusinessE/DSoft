@@ -42,6 +42,9 @@ def saveAccesos():
     db.session = get_session(clicianonBD)
     engine = db.session.bind
 
+    db_dsoft = get_session("DSOFT")
+    engine_dsoft = db_dsoft.bind
+
     try:
         with engine.connect() as connection:
             with connection.begin():
@@ -67,6 +70,48 @@ def saveAccesos():
                             """
                         )
                         connection.execute(insert_query, {"usrcodigo": encriptar(txtUsrCodigo), "fecisys": sFecISys, "horisys": sHorISys, "usuisys": sUsuario, "estisys": sNomEst, "accion": sAccion, "ciacodigo": sCia, "modcodigo": sMod, "acceso": ""})
+
+                        with engine_dsoft.connect() as conn_dsoft:
+                            with conn_dsoft.begin():
+                                check_fsbs = conn_dsoft.execute(
+                                    text(
+                                        """
+                                        SELECT 1 FROM fsbsmcliusu
+                                        WHERE cliciausu = :cliciausu AND cliciagrupo = :cliciagrupo
+                                    """
+                                    ),
+                                    {"cliciausu": encriptar(txtUsrCodigo), "cliciagrupo": sCia},
+                                ).fetchone()
+
+                                if not check_fsbs:
+                                    insert_fsbsmcliusu_query = text(
+                                        """
+                                        INSERT INTO fsbsmcliusu (
+                                            cliciausu, cliciagrupo, cliciaidenti, cliciausustatus,
+                                            cliusufecisys, cliusufecmsys, cliusuusuisys, cliusuusumsys,
+                                            cliusuestisys, cliusuestmsys
+                                        ) VALUES (
+                                            :cliciausu, :cliciagrupo, :cliciaidenti, :cliciausustatus,
+                                            :cliusufecisys, :cliusufecmsys, :cliusuusuisys, :cliusuusumsys,
+                                            :cliusuestisys, :cliusuestmsys
+                                        )
+                                        """
+                                    )
+                                    conn_dsoft.execute(
+                                        insert_fsbsmcliusu_query,
+                                        {
+                                            "cliciausu": encriptar(txtUsrCodigo),
+                                            "cliciagrupo": sCia,
+                                            "cliciaidenti": sCia,
+                                            "cliciausustatus": "D",
+                                            "cliusufecisys": sFecISys,
+                                            "cliusufecmsys": sFecISys,
+                                            "cliusuusuisys": sUsuario,
+                                            "cliusuusumsys": sUsuario,
+                                            "cliusuestisys": sNomEst,
+                                            "cliusuestmsys": sNomEst,
+                                        },
+                                    )
 
                     # Actualizo el Registro sólo si es Modificación para que se cumpla la inserción de la Audición
                     if sAccion == "UPDATE":

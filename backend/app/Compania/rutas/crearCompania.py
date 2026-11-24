@@ -1413,7 +1413,7 @@ def crearCompania():
                         "foraprocliente": 0,
                     },
                 )
-                # 001 - OTROS CON UTILIZACION DEL SISTEMA FINANCIERO (CR)
+                # 001 - CREDITO (CR)
                 conn_company.execute(
                     text(
                         """
@@ -1425,7 +1425,7 @@ def crearCompania():
                     {
                         "ciacodigo": ciacodigo,
                         "factippag": "001",
-                        "fordescri": "OTROS CON UTILIZACION DEL SISTEMA FINANCIERO",
+                        "fordescri": "CREDITO",
                         "fordias": 0,
                         "fortipo": "CR",
                         "forcuotas": 1,
@@ -1465,7 +1465,7 @@ def crearCompania():
                     },
                 )
 
-                # 002 - SIN UTILIZACION DEL SISTEMA FINANCIERO (CC)
+                # 002 - EFECTIVO (CC)
                 conn_company.execute(
                     text(
                         """
@@ -1477,7 +1477,7 @@ def crearCompania():
                     {
                         "ciacodigo": ciacodigo,
                         "factippag": "002",
-                        "fordescri": "SIN UTILIZACION DEL SISTEMA FINANCIERO",
+                        "fordescri": "EFECTIVO",
                         "fordias": 0,
                         "fortipo": "CC",
                         "forcuotas": 1,
@@ -1569,7 +1569,7 @@ def crearCompania():
                     },
                 )
 
-                # 004 - TARJETA DE DEBITO (CC)
+                # 004 - TARJETA DE DEBITO (TD)
                 conn_company.execute(
                     text(
                         """
@@ -1583,7 +1583,7 @@ def crearCompania():
                         "factippag": "004",
                         "fordescri": "TARJETA DE DEBITO",
                         "fordias": 0,
-                        "fortipo": "CC",
+                        "fortipo": "TD",
                         "forcuotas": 1,
                         "forstatus": "A",
                         "forfecisys": fecha_actual,
@@ -1621,7 +1621,7 @@ def crearCompania():
                     },
                 )
 
-                # 005 - DINERO ELECTRONICO (CC)
+                # 005 - DINERO ELECTRONICO (TD)
                 conn_company.execute(
                     text(
                         """
@@ -1635,7 +1635,7 @@ def crearCompania():
                         "factippag": "005",
                         "fordescri": "DINERO ELECTRONICO",
                         "fordias": 0,
-                        "fortipo": "CC",
+                        "fortipo": "TD",
                         "forcuotas": 1,
                         "forstatus": "A",
                         "forfecisys": fecha_actual,
@@ -1725,7 +1725,7 @@ def crearCompania():
                     },
                 )
 
-                # 007 - TARJETA DE CREDITO (CC)
+                # 007 - TARJETA DE CREDITO (TC)
                 conn_company.execute(
                     text(
                         """
@@ -1739,7 +1739,7 @@ def crearCompania():
                         "factippag": "007",
                         "fordescri": "TARJETA DE CREDITO",
                         "fordias": 0,
-                        "fortipo": "CC",
+                        "fortipo": "TC",
                         "forcuotas": 1,
                         "forstatus": "A",
                         "forfecisys": fecha_actual,

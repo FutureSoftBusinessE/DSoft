@@ -148,9 +148,8 @@ export default function Header({ onSkin }) {
         localStorage.setItem("menuAcciones", JSON.stringify(dataMenu.data || dataMenu))
 
         // 6. LIMPIAR HISTORIAL DEL NAVEGADOR
-        // Reemplazar la entrada actual del historial
-        window.history.replaceState(null, "", "/home")
-
+        // Borra del historial y se reemplaza por '/home'.
+        window.location.replace("/home")
         // Sobrescribir todas las entradas anteriores del historial
         for (let i = 0; i < window.history.length; i++) {
           window.history.pushState(null, "", "/home")
@@ -173,7 +172,7 @@ export default function Header({ onSkin }) {
       }
     } catch (error) {
       console.error(error)
-      Swal.fire("Error", "Ocurrió un error inesperado al cambiar de entorno.", "error")
+      Swal.fire("Error", "Ocurrió un error inesperado al cambiar de entorno: " + error, "error")
     } finally {
       setIsLoading(false)
     }

@@ -21,9 +21,13 @@ TIPO_ID_SRI_A_CORTO = {
 }
 
 # Mapeo SRI forma de pago → texto RIDE
-FORMA_PAGO_SRI_A_TEXTO = {
-    "01": "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO",
-    "20": "CON UTILIZACIÓN DEL SISTEMA FINANCIERO",
+MAPEO_FORMA_PAGO_SRI = {
+    "CC": {"codigo": "01", "leyenda": "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+    "TD": {"codigo": "16", "leyenda": "TARJETA DE DÉBITO"},
+    "TC": {"codigo": "19", "leyenda": "TARJETA DE CRÉDITO"},
+    "CH": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+    "TR": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+    "CR": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
 }
 
 
@@ -341,12 +345,14 @@ def _map_payload_to_pdf_data(
         raise APIError("El payload no trae formas de pago. No se puede construir el RIDE.")
     pagos_list = []
     for p in pagos_payload:
-        codigo_sri = p.get("forma_pago", "")
-        if codigo_sri not in FORMA_PAGO_SRI_A_TEXTO:
-            raise APIError(f"Código de forma de pago SRI '{codigo_sri}' no reconocido. " f"Válidos: {list(FORMA_PAGO_SRI_A_TEXTO.keys())}")
+        try:
+            descri_sri_pago = MAPEO_FORMA_PAGO_SRI[forma_pago["fortipo"]]["leyenda"]
+        except Exception:
+            raise APIError(f"Forma de pago {forma_pago['fortipo']} no encontradaa")
+
         pagos_list.append(
             {
-                "forma_pago": FORMA_PAGO_SRI_A_TEXTO[codigo_sri],
+                "forma_pago": descri_sri_pago,
                 "total": float(p.get("total", 0) or 0),
                 "plazo": p.get("plazo", "") or "",
                 "unidad_tiempo": p.get("unidad_tiempo", "") or "",

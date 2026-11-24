@@ -19,14 +19,19 @@ def construir_payload_sri(proforma, detalles, secuencia_sri, datos_empresa, dato
         info_adicional = []
 
     # Mapeo de formas de pago según la lógica del SRI
-    # Si fortipo está en esta lista → "20" (Con sistema financiero)
-    # Si no → "01" (Sin sistema financiero)
-    FORMAS_PAGO_SISTEMA_FINANCIERO = ["CH", "TA", "TR", "AB"]
+    MAPEO_FORMA_PAGO_SRI = {
+        "CC": {"codigo": "01", "leyenda": "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+        "TD": {"codigo": "16", "leyenda": "TARJETA DE DÉBITO"},
+        "TC": {"codigo": "19", "leyenda": "TARJETA DE CRÉDITO"},
+        "CH": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+        "TR": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+        "CR": {"codigo": "20", "leyenda": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO"},
+    }
 
-    if forma_pago["fortipo"] in FORMAS_PAGO_SISTEMA_FINANCIERO:
-        codigo_sri_pago = "20"  # Con utilización del sistema financiero
-    else:
-        codigo_sri_pago = "01"  # Sin utilización del sistema financiero
+    try:
+        codigo_sri_pago = MAPEO_FORMA_PAGO_SRI[forma_pago["fortipo"]]["codigo"]
+    except Exception:
+        raise APIError(f"Forma de pago {forma_pago['fortipo']} no encontrada")
 
     # ========== OBTENER TARIFAS DE IVA DESDE LA BD ==========
     tarifas_iva = []
@@ -163,7 +168,7 @@ def construir_payload_sri(proforma, detalles, secuencia_sri, datos_empresa, dato
             "moneda": "DOLAR",
         },
         "totales_impuestos": totales_impuestos,
-        "pagos": [{"forma_pago": codigo_sri_pago, "total": round(float(proforma["pedtotal"]), 2), "plazo": str(forma_pago.get("fordias", "")), "unidad_tiempo": "dias" if forma_pago.get("fordias", 0) > 0 else ""}],
+        "pagos": [{"fortipo": forma_pago["fortipo"], "forma_pago": codigo_sri_pago, "total": round(float(proforma["pedtotal"]), 2), "plazo": str(forma_pago.get("fordias", "")), "unidad_tiempo": "dias" if forma_pago.get("fordias", 0) > 0 else ""}],
         "detalles": detalles_sri,
         "info_adicional": info_adicional_sri,
         "retenciones": [],  # TODO: Implementar si hay retenciones

@@ -1829,6 +1829,58 @@ def crearCompania():
                     },
                 )
 
+                # 008 - TRANSFERENCIA (TR)
+                conn_company.execute(
+                    text(
+                        """
+                        IF NOT EXISTS (SELECT 1 FROM cxcbformapag WHERE ciacodigo = :ciacodigo AND factippag = :factippag)
+                        INSERT INTO cxcbformapag (ciacodigo, factippag, fordescri, fordias, fortipo, forcuotas, forstatus, forfecisys, forhorisys, forusuisys, forfecmsys, forhormsys, forusumsys, foranticipo, forintmen, fordocgen, foraplianti, foraplirango, formondesde, formonhasta, forapligrac, fordiasgrac, forcuoinigr, forguiarem, forcarven, forprenda, forcompnego, forentrecep, foruso, forpromocion, fordescuento, forfecini, forhorini, forfecfin, forhorfin, forlistapv, foraprocredito, foraprologistica, foraprocliente)
+                        VALUES (:ciacodigo, :factippag, :fordescri, :fordias, :fortipo, :forcuotas, :forstatus, :forfecisys, :forhorisys, :forusuisys, :forfecmsys, :forhormsys, :forusumsys, :foranticipo, :forintmen, :fordocgen, :foraplianti, :foraplirango, :formondesde, :formonhasta, :forapligrac, :fordiasgrac, :forcuoinigr, :forguiarem, :forcarven, :forprenda, :forcompnego, :forentrecep, :foruso, :forpromocion, :fordescuento, :forfecini, :forhorini, :forfecfin, :forhorfin, :forlistapv, :foraprocredito, :foraprologistica, :foraprocliente)
+                    """
+                    ),
+                    {
+                        "ciacodigo": ciacodigo,
+                        "factippag": "009",
+                        "fordescri": "TRANSFERENCIA",
+                        "fordias": 0,
+                        "fortipo": "TR",
+                        "forcuotas": 1,
+                        "forstatus": "A",
+                        "forfecisys": fecha_actual,
+                        "forhorisys": hora_sys,
+                        "forusuisys": sUsuario,
+                        "forfecmsys": fecha_actual,
+                        "forhormsys": hora_sys,
+                        "forusumsys": sUsuario,
+                        "foranticipo": 0,
+                        "forintmen": 0,
+                        "fordocgen": "N",
+                        "foraplianti": 0,
+                        "foraplirango": 0,
+                        "formondesde": 0,
+                        "formonhasta": 0,
+                        "forapligrac": 0,
+                        "fordiasgrac": 0,
+                        "forcuoinigr": 0,
+                        "forguiarem": 0,
+                        "forcarven": 0,
+                        "forprenda": 0,
+                        "forcompnego": 0,
+                        "forentrecep": 0,
+                        "foruso": "F",
+                        "forpromocion": 0,
+                        "fordescuento": 0,
+                        "forfecini": fecha_actual,
+                        "forhorini": hora_sys,
+                        "forfecfin": fecha_actual,
+                        "forhorfin": hora_sys,
+                        "forlistapv": 0,
+                        "foraprocredito": 0,
+                        "foraprologistica": 0,
+                        "foraprocliente": 0,
+                    },
+                )
+
                 # 6. INSERT en inblin
                 conn_company.execute(
                     text(

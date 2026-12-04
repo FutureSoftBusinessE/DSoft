@@ -225,6 +225,9 @@ import { TransCliAsesor } from "../pages"
 // TransEvenAsesor
 import { TransEvenAsesor } from "../pages"
 
+// AprobacionContraCliDF
+import { AprobacionContraCliDF, ActivarAprobacionContraCliDF, RenovarAprobacionContraCliDF } from "../pages"
+
 const protectedRoutes = [
   { path: "Submenu/:label/:id", element: <SubMenu /> },
   { path: "dashboard/AccesoACompañiasYModulos", element: <AccesoACompañiasYModulos /> },
@@ -403,6 +406,9 @@ const protectedRoutes = [
   { path: "dashboard/CatalogodeProductos/buscar", element: <BuscarCatalogodeProductos /> },
   { path: "dashboard/TransCliAsesor", element: <TransCliAsesor /> },
   { path: "dashboard/TransEvenAsesor", element: <TransEvenAsesor /> },
+  { path: "dashboard/AprobacionContraCliDF", element: <AprobacionContraCliDF /> },
+  { path: "dashboard/AprobacionContraCliDF/activar", element: <ActivarAprobacionContraCliDF /> },
+  { path: "dashboard/AprobacionContraCliDF/renovar", element: <RenovarAprobacionContraCliDF /> },
 ]
 
 export default protectedRoutes

@@ -314,6 +314,11 @@ import TransCliAsesor from "./TransCliAsesor"
 // TransEvenAsesor
 import TransEvenAsesor from "./TransEvenAsesor"
 
+// AprobacionContraCliDF
+import AprobacionContraCliDF from "./AprobacionContraCliDF"
+import ActivarAprobacionContraCliDF from "./AprobacionContraCliDF/activar"
+import RenovarAprobacionContraCliDF from "./AprobacionContraCliDF/renovar"
+
 export {
   Login,
   LoginInner,
@@ -496,4 +501,7 @@ export {
   BuscarCatalogodeProductos,
   TransCliAsesor,
   TransEvenAsesor,
+  AprobacionContraCliDF,
+  ActivarAprobacionContraCliDF,
+  RenovarAprobacionContraCliDF,
 }

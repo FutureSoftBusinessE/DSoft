@@ -65,7 +65,6 @@ def getTOP30Articulos():
                             AND facstatus <> 'A'
                             AND facfecemi >= GETDATE() - 60
                         GROUP BY artcodigo
-                        HAVING COUNT(*) > 10
                         ORDER BY COUNT(*) DESC
                     """
                 else:

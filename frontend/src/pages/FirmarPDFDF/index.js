@@ -1,6 +1,7 @@
 /* eslint-disable camelcase */
 import React, { useState, useEffect, useRef, useCallback } from "react"
 import * as pdfjsLib from "pdfjs-dist"
+import workerSrc from "pdfjs-dist/build/pdf.worker.min.js"
 import Header from "../../layouts/Header"
 import { createTheme, ThemeProvider } from "@mui/material/styles"
 import {
@@ -56,7 +57,7 @@ import ZoomOutIcon from "@mui/icons-material/ZoomOut"
 import FitScreenIcon from "@mui/icons-material/FitScreen"
 import fetchwrapper from "../../services/interceptors/fetchwrapper"
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.js", import.meta.url).toString()
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc
 
 const theme = createTheme({
   palette: { primary: { main: "#196C87" }, secondary: { main: "#2e7d32" }, info: { main: "#0288d1" } },

@@ -1,19 +1,17 @@
 from flask import request
-
 from flask_jwt_extended import get_jwt, jwt_required
 from sqlalchemy import text
 
 from app.ContraCliDF import bp
-from app.extensions import db
 from app.db import get_session
-from error_handling import api_endpoint, ValidationError
+from app.extensions import db
+from error_handling import ValidationError, api_endpoint
 
 
 @bp.route("/getByIdContraCliDF", methods=["POST"])
 @jwt_required()
 @api_endpoint
 def getByIdContraCliDF():
-    # 1. Extracción de sesión y contexto (Estándar SIAC)
     claims = get_jwt()
     clicianonBD = claims["seleccion"]["clicianonBD"]
     sCodCia = str(claims["seleccion"]["cliciaciacodigo"]).strip()[:2]
@@ -29,44 +27,48 @@ def getByIdContraCliDF():
 
     with engine.connect() as connection:
         # ---------------------------------------------------------
-        # 2. CONSULTA DE CABECERA (JOIN con Clientes y Tipos)
+        # 1. CONSULTA DE CABECERA (JOIN con Clientes y Tipos)
         # ---------------------------------------------------------
         query_cab = text(
             """
             SELECT
-                c.concodcontrato, c.condescri, c.clicodigo, c.clicodigoFac, cl.clinombre,
-                c.concodigo, tc.condescri AS tipcondescri, c.constatus,
+                c.concodcontrato, c.condescri, c.clicodigo, c.clicodigoFac,
+                cl.clinombre, c.concodigo, tc.condescri AS tipcondescri,
+                c.constatus, c.concodorigen,
                 CONVERT(varchar, c.confecinicio, 23) AS confecinicio,
                 CONVERT(varchar, c.confecfin, 23) AS confecfin,
                 CONVERT(varchar, c.confecfirma, 23) AS confecfirma,
                 CONVERT(varchar, c.confecinifac, 23) AS confecinifac,
+                CONVERT(varchar, c.confecmsys, 23) AS confecmsys,
+                CONVERT(varchar, c.conhormsys, 108) AS conhormsys,
                 c.confrecuencia, c.convalor
             FROM cxcccontratos c
-            INNER JOIN cxcmcli cl ON c.ciacodigo = cl.ciacodigo AND c.clicodigo = cl.clicodigo
-            INNER JOIN cxcbtipcon tc ON c.ciacodigo = tc.ciacodigo AND c.concodigo = tc.concodigo
+            INNER JOIN cxcmcli cl
+                ON c.ciacodigo = cl.ciacodigo AND c.clicodigo = cl.clicodigo
+            INNER JOIN cxcbtipcon tc
+                ON c.ciacodigo = tc.ciacodigo AND c.concodigo = tc.concodigo
             WHERE c.ciacodigo = :cia AND c.concodcontrato = :contrato
-        """
+            """
         )
         cab_res = connection.execute(query_cab, {"cia": sCodCia, "contrato": concodcontrato}).mappings().fetchone()
         if not cab_res:
             raise ValidationError(f"No se encontró el contrato '{concodcontrato}'.")
 
-        # Convertimos el objeto Row a un diccionario para el retorno
         contrato_data = dict(cab_res)
         contrato_data["convalor"] = float(contrato_data["convalor"] or 0.0)
 
         # ---------------------------------------------------------
-        # 3. CONSULTA DE DETALLE DE SERVICIOS
+        # 2. CONSULTA DE DETALLE DE SERVICIOS
         # ---------------------------------------------------------
         query_det = text(
             """
             SELECT
                 consecuen, invcodigo, artcodigo, artdescri,
-                concantidad, convalor, contotal
+                concantidad, convalor, contotal, constatus
             FROM cxctcontratos
             WHERE ciacodigo = :cia AND concodcontrato = :contrato
             ORDER BY consecuen
-        """
+            """
         )
         det_res = connection.execute(query_det, {"cia": sCodCia, "contrato": concodcontrato}).mappings().fetchall()
         servicios_list = []
@@ -76,8 +78,9 @@ def getByIdContraCliDF():
             item["contotal"] = float(item["contotal"] or 0.0)
             servicios_list.append(item)
         contrato_data["servicios"] = servicios_list
+
         # ---------------------------------------------------------
-        # 4. CONSULTA DE PERÍODOS (Con cruce a Facturación)
+        # 3. CONSULTA DE PERÍODOS (Con cruce a Facturación)
         # ---------------------------------------------------------
         query_per = text(
             """
@@ -85,16 +88,16 @@ def getByIdContraCliDF():
                 p.consecuen, p.conmes, p.conanio, p.constatus, p.facnumfac,
                 f.facfecemi, f.factotal, f.facsaldo
             FROM cxctcontratosperiodos p
-            LEFT JOIN facfac f ON p.ciacodigo = f.ciacodigo AND p.facnumfac = f.facnumfac
+            LEFT JOIN facfac f
+                ON p.ciacodigo = f.ciacodigo AND p.facnumfac = f.facnumfac
             WHERE p.ciacodigo = :cia AND p.concodcontrato = :contrato
             ORDER BY p.consecuen
-        """
+            """
         )
         per_res = connection.execute(query_per, {"cia": sCodCia, "contrato": concodcontrato}).mappings().fetchall()
         periodos_list = []
         for row in per_res:
             per = dict(row)
-            # Formateo de fecha y montos de factura si existe
             if per.get("facfecemi"):
                 per["facfecemi"] = per["facfecemi"].strftime("%Y-%m-%d")
             per["factotal"] = float(per["factotal"] or 0.0)
@@ -102,5 +105,4 @@ def getByIdContraCliDF():
             periodos_list.append(per)
         contrato_data["periodos"] = periodos_list
 
-    # 5. Retorno estructurado para el estado del formulario en React
     return {"data": contrato_data}

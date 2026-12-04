@@ -17,7 +17,6 @@ import {
 } from "../utils/reactTableActions/exportToolbarActions"
 import ModalImportCSV from "../../components/CustomCSVImportButton"
 
-// Estilos base para el contenedor de la grilla conforme al estándar SIAC
 const StyledRootStyles = {
   display: "flex",
   flexDirection: "column",
@@ -40,11 +39,9 @@ const ContraCliDF = () => {
   const { selectedMenuInfo } = useContext(GlobalContext)
   const [openModal, setOpenModal] = useState(false)
 
-  // Mutación para eliminación/anulación de Contratos
   const { mutateAsync: SaveEliminacionContrato, isPending: isDeletingContrato } = useMutation({
     queryKey: ["isDeletingContraCliDF"],
     fn: async (data) => {
-      // Este endpoint deberá cambiar el estado a 'N' en el backend
       const response = await api.post("/ContraCliDF/eliminarContraCliDF", data)
       return response.data
     },
@@ -76,7 +73,6 @@ const ContraCliDF = () => {
         <CustomBackdrop isLoading={isDeletingContrato} />
 
         <Box sx={StyledRootStyles}>
-          {/* Modal de Importación (Estructura base por si deciden implementarlo a futuro) */}
           <ModalImportCSV
             open={openModal}
             onClose={() => setOpenModal(false)}
@@ -101,7 +97,6 @@ const ContraCliDF = () => {
             perPage={10}
             rowActionsWidthTable={120}
             rowActions={(row) => {
-              // Lógica de acciones de fila condicionada por barraAcciones configurada en base de datos
               const editarAction = selectedMenuInfo?.data?.barraAcciones?.find((a) => a.acccaption === "EDITAR")
               const eliminarAction = selectedMenuInfo?.data?.barraAcciones?.find(
                 (a) => a.acccaption === "ELIMINAR" || a.acccaption === "ANULAR",
@@ -113,7 +108,6 @@ const ContraCliDF = () => {
                   label: editarAction.acccaption,
                   key: "edit",
                   icon: getIconComponent(editarAction.accnameicono, editarAction.acctipoico),
-                  // Al dar editar, enviamos la fila actual en el state para recuperar la llave (concodcontrato)
                   onClick: (row) => navigate("editar", { state: row.original }),
                 })
               }
@@ -123,7 +117,6 @@ const ContraCliDF = () => {
                   key: "delete",
                   icon: getIconComponent(eliminarAction.accnameicono, eliminarAction.acctipoico),
                   onClick: async (row) => {
-                    // Validamos visualmente antes de mandar a anular
                     if (row.original.constatus === "N") {
                       api.showWarning("El contrato ya se encuentra anulado.")
                       return
@@ -137,7 +130,6 @@ const ContraCliDF = () => {
               return actions
             }}
             topToolbarCustomActions={({ table, device }) => {
-              // Lógica de TopToolbar dinámica basada en configuración de base de datos
               const acciones = selectedMenuInfo?.data?.barraAcciones || []
               const toolbarActions = []
 
@@ -209,9 +201,10 @@ const ContraCliDF = () => {
               {
                 accessorKey: "constatus",
                 header: "Estado",
-                size: 100,
+                size: 110,
                 Cell: ({ cell }) => {
                   const status = cell.getValue()
+                  if (status === "P") return "PENDIENTE"
                   if (status === "A") return "ACTIVO"
                   if (status === "I") return "INACTIVO"
                   if (status === "N") return "ANULADO"

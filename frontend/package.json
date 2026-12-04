@@ -58,6 +58,7 @@
     "moment": "^2.29.4",
     "npm": "^10.8.3",
     "papaparse": "^5.5.3",
+    "pdfjs-dist": "^3.11.174",
     "perfect-scrollbar": "^1.5.5",
     "primeicons": "^7.0.0",
     "primereact": "^10.8.4",

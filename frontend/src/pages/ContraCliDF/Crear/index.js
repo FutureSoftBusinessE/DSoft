@@ -11,7 +11,6 @@ import {
   IconButton,
   Grid,
   Typography,
-  MenuItem,
   Button,
   Table,
   TableBody,
@@ -71,7 +70,7 @@ const CrearContraCliDF = () => {
     concodcontrato: "AUTOGENERADO",
     clicodigo: "",
     clinombre: "",
-    clicodigoFac: "", // Cliente Asociado a facturar
+    clicodigoFac: "",
     concodigo: "",
     condescri: "",
     confecinicio: getTodayDate(),
@@ -80,7 +79,7 @@ const CrearContraCliDF = () => {
     confecinifac: getTodayDate(),
     confrecuencia: "MENSUAL",
     convalor: 0.0,
-    constatus: "A",
+    constatus: "P",
   })
 
   const [servicios, setServicios] = useState([])
@@ -117,6 +116,7 @@ const CrearContraCliDF = () => {
     frecuencia: i.confrecuencia,
     descri: i.condescri,
   }))
+
   const listaArticulos = (Array.isArray(rawInitialData?.articulos) ? rawInitialData.articulos : []).map((i) => ({
     id: i.artcodigo,
     label: `${i.artcodigo} - ${i.artdescri || ""}`,
@@ -131,9 +131,6 @@ const CrearContraCliDF = () => {
     showError: "modal",
     showSuccess: "toast",
     onSuccess: (res) => {
-      // ==========================================================================
-      // EXTRACCIÓN DEFENSIVA PARA EVITAR ERRORES DE LECTURA (UNDEFINED)
-      // ==========================================================================
       const mensajeStr =
         typeof res?.data === "string"
           ? res.data
@@ -146,12 +143,10 @@ const CrearContraCliDF = () => {
       const confirmacion = window.confirm(`${mensajeStr}\n\n¿Desea imprimir el documento en PDF ahora?`)
 
       if (confirmacion) {
-        // Intenta obtener el código desde diferentes capas o directamente separando el string si aplica
         let codigoGenerado = res?.concodcontrato || res?.data?.concodcontrato
 
         if (!codigoGenerado && typeof mensajeStr === "string") {
           const partes = mensajeStr.split(" ")
-          // Usualmente es "Contrato COAXXX creado...", por tanto la parte 1 es el ID
           codigoGenerado = partes.length > 1 ? partes[1] : "AUTOGENERADO"
         }
 
@@ -185,7 +180,7 @@ const CrearContraCliDF = () => {
     const current = new Date(start)
     const newPeriodos = []
     while (current <= end) {
-      newPeriodos.push({ conmes: current.getMonth() + 1, conanio: current.getFullYear(), constatus: "A" })
+      newPeriodos.push({ conmes: current.getMonth() + 1, conanio: current.getFullYear(), constatus: "P" })
       if (formData.confrecuencia === "MENSUAL") current.setMonth(current.getMonth() + 1)
       else current.setFullYear(current.getFullYear() + 1)
     }
@@ -232,7 +227,7 @@ const CrearContraCliDF = () => {
     if (!formData.clicodigo || !formData.concodigo) return showWarning("Seleccione Cliente y Tipo de Contrato.")
     if (servicios.length === 0) return showWarning("Debe añadir al menos un servicio.")
     if (periodos.length === 0) return showWarning("Debe generar la proyección de períodos.")
-    await SaveCreacion({ ...formData, servicios, periodos })
+    await SaveCreacion({ ...formData, constatus: "P", servicios, periodos })
   }
 
   const action = selectedMenuInfo?.data?.barraAcciones?.find((a) => a.acccaption === "GRABAR")
@@ -255,7 +250,7 @@ const CrearContraCliDF = () => {
             </Tooltip>
           )}
         </Box>
-        <div style={{ display: "flex", justifyContent: "center", mb: "30px", fontSize: "25px" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "30px", fontSize: "25px" }}>
           <b>Creación de Contrato de Cliente</b>
         </div>
         <CustomBackdrop isLoading={isSaving || isLoadingCombos} />
@@ -273,10 +268,10 @@ const CrearContraCliDF = () => {
               <Grid container spacing={3}>
                 <Grid item xs={12} sm={3}>
                   <TextField
-                    disabled
                     fullWidth
                     label="Nº Contrato"
                     value={formData.concodcontrato}
+                    InputProps={{ readOnly: true }}
                     sx={{ bgcolor: "#f0f0f0" }}
                   />
                 </Grid>
@@ -326,15 +321,12 @@ const CrearContraCliDF = () => {
                 </Grid>
                 <Grid item xs={12} sm={3}>
                   <TextField
-                    select
                     fullWidth
                     label="Estado"
-                    value={formData.constatus}
-                    onChange={(e) => handleInputChange("constatus", e.target.value)}
-                  >
-                    <MenuItem value="A">ACTIVO</MenuItem>
-                    <MenuItem value="I">INACTIVO</MenuItem>
-                  </TextField>
+                    value="PENDIENTE"
+                    InputProps={{ readOnly: true }}
+                    sx={{ bgcolor: "#f0f0f0" }}
+                  />
                 </Grid>
                 <Grid item xs={12} sm={3}>
                   <TextField
@@ -460,7 +452,12 @@ const CrearContraCliDF = () => {
                     {servicios?.map((row, idx) => (
                       <TableRow key={idx}>
                         <TableCell padding="none" sx={{ px: 1 }}>
-                          <TextField disabled variant="standard" fullWidth value={row.invcodigo} />
+                          <TextField
+                            InputProps={{ readOnly: true }}
+                            variant="standard"
+                            fullWidth
+                            value={row.invcodigo}
+                          />
                         </TableCell>
                         <TableCell padding="none" sx={{ px: 1 }}>
                           <Autocomplete
@@ -567,7 +564,7 @@ const CrearContraCliDF = () => {
                         <TableCell align="center">{idx + 1}</TableCell>
                         <TableCell align="center">{per.conmes}</TableCell>
                         <TableCell align="center">{per.conanio}</TableCell>
-                        <TableCell align="center">ACTIVO</TableCell>
+                        <TableCell align="center">PENDIENTE</TableCell>
                         <TableCell align="center">
                           <IconButton size="small" color="error" onClick={() => handleRemovePeriodo(idx)}>
                             <DeleteIcon />

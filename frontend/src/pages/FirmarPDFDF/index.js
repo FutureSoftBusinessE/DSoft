@@ -1,5 +1,6 @@
 /* eslint-disable camelcase */
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef, useCallback } from "react"
+import * as pdfjsLib from "pdfjs-dist"
 import Header from "../../layouts/Header"
 import { createTheme, ThemeProvider } from "@mui/material/styles"
 import {
@@ -31,6 +32,8 @@ import {
   FormControl,
   FormLabel,
   Chip,
+  CircularProgress,
+  Tooltip,
 } from "@mui/material"
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
 import BackIcon from "../../components/BackIcon"
@@ -48,7 +51,12 @@ import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos"
 import QrCode2Icon from "@mui/icons-material/QrCode2"
 import LayersIcon from "@mui/icons-material/Layers"
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline"
+import ZoomInIcon from "@mui/icons-material/ZoomIn"
+import ZoomOutIcon from "@mui/icons-material/ZoomOut"
+import FitScreenIcon from "@mui/icons-material/FitScreen"
 import fetchwrapper from "../../services/interceptors/fetchwrapper"
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.js", import.meta.url).toString()
 
 const theme = createTheme({
   palette: { primary: { main: "#196C87" }, secondary: { main: "#2e7d32" }, info: { main: "#0288d1" } },
@@ -56,34 +64,63 @@ const theme = createTheme({
 
 const StyledRootStyles = { width: "100%", maxWidth: "1200px", margin: "64px auto 0 auto", padding: "20px" }
 
-// AJUSTE: Altura de la firma reducida a 48 Puntos PDF (Aprox -4mm)
+// Dimensiones base de la firma en Puntos PDF (200x48 pt)
 const SIGNATURE_WIDTH = 200
 const SIGNATURE_HEIGHT = 48
 
+// Calcula el tamaño efectivo del sello en puntos PDF (escala proporcionalmente en hojas muy pequeñas)
+const getEffectiveStampPt = (pageWidthPt, pageHeightPt) => {
+  let w = SIGNATURE_WIDTH
+  let h = SIGNATURE_HEIGHT
+  if (pageWidthPt > 0 && w > pageWidthPt) {
+    const ratio = pageWidthPt / w
+    w = pageWidthPt
+    h = h * ratio
+  }
+  if (pageHeightPt > 0 && h > pageHeightPt) {
+    const ratio = pageHeightPt / h
+    h = pageHeightPt
+    w = w * ratio
+  }
+  return { widthPt: w, heightPt: h }
+}
+
 const FirmarPDFDF = () => {
   const [loading, setLoading] = useState(false)
-  const [previewUrl, setPreviewUrl] = useState(null)
   const [openPreview, setOpenPreview] = useState(false)
 
   const [p12Info, setP12Info] = useState(null)
   const [validacionResult, setValidacionResult] = useState(null)
 
   const [pdfPrincipal, setPdfPrincipal] = useState(null)
+  const [pdfDoc, setPdfDoc] = useState(null)
   const [p12File, setP12File] = useState(null)
   const [password, setPassword] = useState("")
 
   // Modo de selección de firma para Gerentes: "CORP" o "MANUAL"
   const [tipoFirmaGerente, setTipoFirmaGerente] = useState("CORP")
 
-  // Control de páginas y visualizador
+  // Control de páginas y visualizador PDF.js
   const [currentPage, setCurrentPage] = useState(1)
   const [maxPages, setMaxPages] = useState(1)
+  const [zoom, setZoom] = useState(1)
+  const [renderingPage, setRenderingPage] = useState(false)
+  const [pageViewportPt, setPageViewportPt] = useState({ width: 595, height: 842 })
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 })
+
+  // Referencias para el renderizado y arrastre
+  const containerRef = useRef(null)
+  const canvasRef = useRef(null)
+  const overlayRef = useRef(null)
+  const renderTaskRef = useRef(null)
+  const isDraggingRef = useRef(false)
+  const dragOffsetRef = useRef({ dx: 0, dy: 0 })
 
   // Modo de estampado: 'SINGLE' o 'MULTI'
   const [stampMode, setStampMode] = useState("SINGLE")
 
-  // Estado para estampado de una sola página
-  const [coords, setCoords] = useState({ x: 0, y: 0, page: 0, renderBox: null })
+  // Estado para estampado de una sola página (null = sin ubicación definida)
+  const [coords, setCoords] = useState(null)
 
   // Estado para estampado multipágina
   const [multiCoords, setMultiCoords] = useState({})
@@ -103,119 +140,215 @@ const FirmarPDFDF = () => {
   const isGerente = config.is_gerente || false
   const hasGlobalFirma = config.has_global_firma || false
 
-  const handlePdfUpload = (e) => {
+  // Liberar documento PDF al desmontar
+  useEffect(() => {
+    return () => {
+      if (pdfDoc) {
+        pdfDoc.destroy().catch(() => {})
+      }
+    }
+  }, [pdfDoc])
+
+  const handlePdfUpload = async (e) => {
     const file = e.target.files[0]
     if (!file) return
 
     setPdfPrincipal(file)
     setCurrentPage(1)
-    setCoords({ x: 0, y: 0, page: 0, renderBox: null })
+    setZoom(1)
+    setCoords(null)
     setMultiCoords({})
     setTempStamp(null)
 
-    const reader = new FileReader()
-    reader.readAsBinaryString(file)
-    reader.onloadend = () => {
-      const text = reader.result
-      const matches = text.match(/\/Type\s*\/Page\b/g)
-      if (matches && matches.length > 0) {
-        setMaxPages(matches.length)
-      } else {
-        setMaxPages(1)
-      }
+    try {
+      const arrayBuffer = await file.arrayBuffer()
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer })
+      const loadedDoc = await loadingTask.promise
+      setPdfDoc((prev) => {
+        if (prev) prev.destroy().catch(() => {})
+        return loadedDoc
+      })
+      setMaxPages(loadedDoc.numPages || 1)
+    } catch (err) {
+      setPdfDoc(null)
+      setMaxPages(1)
+      showWarning("No se pudo leer la estructura del archivo PDF.")
     }
   }
 
   const handleOpenPreviewModal = (mode = "SINGLE") => {
-    if (!pdfPrincipal) return showWarning("Cargue un archivo PDF primero")
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-    setPreviewUrl(URL.createObjectURL(pdfPrincipal))
+    if (!pdfPrincipal || !pdfDoc) return showWarning("Cargue un archivo PDF primero")
     setStampMode(mode)
     setTempStamp(null)
+    setZoom(1)
     setOpenPreview(true)
   }
 
-  // --- CÁLCULO DE COORDENADAS TOP-LEFT Y PREVIEW DE SELLO ---
-  const handlePdfClick = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const clickX = e.clientX - rect.left
-    const clickY = e.clientY - rect.top
+  // Renderizar página actual en <canvas> con tamaño y orientación reales
+  const renderCurrentPage = useCallback(async () => {
+    if (!openPreview || !pdfDoc || !canvasRef.current) return
 
-    const A4_RATIO = 842 / 595
-    const containerRatio = rect.height / rect.width
-
-    let pdfRenderWidth, pdfRenderHeight, offsetX, offsetY
-
-    if (containerRatio > A4_RATIO) {
-      pdfRenderWidth = rect.width
-      pdfRenderHeight = rect.width * A4_RATIO
-      offsetX = 0
-      offsetY = (rect.height - pdfRenderHeight) / 2
-    } else {
-      pdfRenderHeight = rect.height
-      pdfRenderWidth = rect.height / A4_RATIO
-      offsetX = (rect.width - pdfRenderWidth) / 2
-      offsetY = 0
+    if (renderTaskRef.current) {
+      try {
+        renderTaskRef.current.cancel()
+      } catch (e) {}
     }
 
-    let xInsidePdf = clickX - offsetX
-    let yInsidePdf = clickY - offsetY
+    setRenderingPage(true)
+    try {
+      const page = await pdfDoc.getPage(currentPage)
+      const baseViewport = page.getViewport({ scale: 1 })
 
-    xInsidePdf = Math.max(0, Math.min(xInsidePdf, pdfRenderWidth))
-    yInsidePdf = Math.max(0, Math.min(yInsidePdf, pdfRenderHeight))
+      setPageViewportPt({
+        width: baseViewport.width,
+        height: baseViewport.height,
+      })
 
-    const yFromBottom = pdfRenderHeight - yInsidePdf
+      const padding = 32
+      const availW = Math.max(300, (containerRef.current?.clientWidth || 820) - padding)
+      const availH = Math.max(300, (containerRef.current?.clientHeight || 560) - padding)
 
-    const ptX = Math.round((xInsidePdf / pdfRenderWidth) * 595)
-    const ptY = Math.round((yFromBottom / pdfRenderHeight) * 842)
+      const fitScale = Math.min(availW / baseViewport.width, availH / baseViewport.height)
+      const effectiveScale = fitScale * zoom
+      const viewport = page.getViewport({ scale: effectiveScale })
 
-    // PyHanko lee coordenadas desde bottom-left.
-    // Al restar la altura de la firma, nos aseguramos que el CLICK corresponda exactamente
-    // a la ESQUINA SUPERIOR IZQUIERDA de la caja de la firma.
-    const finalX = ptX
-    const finalY = ptY - SIGNATURE_HEIGHT
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const context = canvas.getContext("2d")
+      const dpr = window.devicePixelRatio || 1
 
-    const safeX = Math.max(0, finalX)
-    const safeY = Math.max(0, finalY)
+      const cssWidth = Math.floor(viewport.width)
+      const cssHeight = Math.floor(viewport.height)
 
-    // Escala del cuadro simulado en la pantalla
-    const stampVisualWidth = (SIGNATURE_WIDTH / 595) * pdfRenderWidth
-    const stampVisualHeight = (SIGNATURE_HEIGHT / 842) * pdfRenderHeight
+      canvas.width = Math.floor(viewport.width * dpr)
+      canvas.height = Math.floor(viewport.height * dpr)
+      canvas.style.width = `${cssWidth}px`
+      canvas.style.height = `${cssHeight}px`
 
-    setTempStamp({
-      page: currentPage,
-      pageIndex: currentPage - 1,
-      ptX: safeX,
-      ptY: safeY,
-      renderBox: {
-        left: offsetX + xInsidePdf,
-        top: offsetY + yInsidePdf,
-        width: stampVisualWidth,
-        height: stampVisualHeight,
-      },
+      setCanvasSize({ width: cssWidth, height: cssHeight })
+
+      const renderContext = {
+        canvasContext: context,
+        viewport,
+        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
+      }
+
+      const task = page.render(renderContext)
+      renderTaskRef.current = task
+      await task.promise
+    } catch (err) {
+      if (err?.name !== "RenderingCancelledException") {
+        showWarning("Error al renderizar la página del documento.")
+      }
+    } finally {
+      setRenderingPage(false)
+    }
+  }, [openPreview, pdfDoc, currentPage, zoom])
+
+  useEffect(() => {
+    if (!openPreview) return
+    const frameId = requestAnimationFrame(() => {
+      renderCurrentPage()
     })
+    return () => cancelAnimationFrame(frameId)
+  }, [openPreview, renderCurrentPage])
+
+  // --- CÁLCULO DE COORDENADAS RELATIVAS AL DOCUMENTO (TOP-LEFT EN PORCENTAJE 0..1) ---
+  const buildStampFromPointer = useCallback(
+    (clientX, clientY, offsetPx = { dx: 0, dy: 0 }) => {
+      if (!overlayRef.current) return null
+      const rect = overlayRef.current.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return null
+
+      const { widthPt, heightPt } = getEffectiveStampPt(pageViewportPt.width, pageViewportPt.height)
+      const wPct = Math.min(1, widthPt / pageViewportPt.width)
+      const hPct = Math.min(1, heightPt / pageViewportPt.height)
+
+      const rawX = clientX - rect.left - offsetPx.dx
+      const rawY = clientY - rect.top - offsetPx.dy
+
+      const rawXPct = rawX / rect.width
+      const rawYPct = rawY / rect.height
+
+      // Clamping en los 4 bordes para que la firma nunca salga del papel
+      const xPct = Math.max(0, Math.min(rawXPct, Math.max(0, 1 - wPct)))
+      const yPct = Math.max(0, Math.min(rawYPct, Math.max(0, 1 - hPct)))
+
+      // Respaldo en puntos PDF (origen inferior-izquierdo)
+      const ptX = Math.round(xPct * pageViewportPt.width)
+      const ptY = Math.round(Math.max(0, pageViewportPt.height - yPct * pageViewportPt.height - heightPt))
+
+      return {
+        page: currentPage,
+        pageIndex: currentPage - 1,
+        xPct,
+        yPct,
+        wPct,
+        hPct,
+        ptX,
+        ptY,
+      }
+    },
+    [currentPage, pageViewportPt],
+  )
+
+  const handleOverlayMouseDown = (e) => {
+    if (e.button !== 0) return
+    isDraggingRef.current = true
+    dragOffsetRef.current = { dx: 0, dy: 0 }
+    const nextStamp = buildStampFromPointer(e.clientX, e.clientY, { dx: 0, dy: 0 })
+    if (nextStamp) setTempStamp(nextStamp)
   }
+
+  const handleStampMouseDown = (e) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    const stampRect = e.currentTarget.getBoundingClientRect()
+    isDraggingRef.current = true
+    dragOffsetRef.current = {
+      dx: e.clientX - stampRect.left,
+      dy: e.clientY - stampRect.top,
+    }
+  }
+
+  const handleOverlayMouseMove = (e) => {
+    if (!isDraggingRef.current) return
+    const nextStamp = buildStampFromPointer(e.clientX, e.clientY, dragOffsetRef.current)
+    if (nextStamp) setTempStamp(nextStamp)
+  }
+
+  const handleStopDragging = useCallback(() => {
+    isDraggingRef.current = false
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener("mouseup", handleStopDragging)
+    return () => window.removeEventListener("mouseup", handleStopDragging)
+  }, [handleStopDragging])
 
   // Confirmar la ubicación seleccionada
   const handleConfirmLocation = () => {
     if (!tempStamp) return showWarning("Haga clic sobre el documento para definir la ubicación de la firma.")
 
+    const savedStamp = {
+      x: tempStamp.ptX,
+      y: tempStamp.ptY,
+      xPct: tempStamp.xPct,
+      yPct: tempStamp.yPct,
+      wPct: tempStamp.wPct,
+      hPct: tempStamp.hPct,
+      page: tempStamp.pageIndex,
+      pageNumber: tempStamp.page,
+    }
+
     if (stampMode === "SINGLE") {
-      // Guardamos la configuración y el renderBox para mostrarlo si el usuario vuelve a abrir el modal
-      setCoords({ x: tempStamp.ptX, y: tempStamp.ptY, page: tempStamp.pageIndex, renderBox: tempStamp.renderBox })
+      setCoords(savedStamp)
       setOpenPreview(false)
       showWarning(`Firma fijada en Página ${tempStamp.page}.`)
     } else {
-      // Modo Multipágina: Guardamos la coordenada y su renderBox para mantenerla visible en la página actual
       setMultiCoords((prev) => ({
         ...prev,
-        [tempStamp.page]: {
-          x: tempStamp.ptX,
-          y: tempStamp.ptY,
-          page: tempStamp.pageIndex,
-          pageNumber: tempStamp.page,
-          renderBox: tempStamp.renderBox,
-        },
+        [tempStamp.page]: savedStamp,
       }))
       setTempStamp(null)
       showWarning(`Firma fijada. Puede continuar navegando y firmando otras páginas.`)
@@ -231,19 +364,13 @@ const FirmarPDFDF = () => {
     })
   }
 
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
-    }
-  }, [previewUrl])
-
   const handleFirmarVisual = async () => {
     if (!pdfPrincipal) return showWarning("Debe cargar un documento PDF.")
 
     const multiList = Object.values(multiCoords)
     const isMultiActive = stampMode === "MULTI" && multiList.length > 0
 
-    if (!isMultiActive && (!coords || coords.x <= 0)) {
+    if (!isMultiActive && !coords) {
       return showWarning("Debe definir la ubicación de la firma en el documento.")
     }
 
@@ -258,10 +385,23 @@ const FirmarPDFDF = () => {
     formData.append("documento", pdfPrincipal)
 
     if (isMultiActive) {
-      formData.append("firmas_coords", JSON.stringify(multiList.map((m) => ({ page: m.page, x: m.x, y: m.y }))))
+      formData.append(
+        "firmas_coords",
+        JSON.stringify(
+          multiList.map((m) => ({
+            page: m.page,
+            x: m.x,
+            y: m.y,
+            x_pct: m.xPct,
+            y_pct: m.yPct,
+          })),
+        ),
+      )
     } else {
       formData.append("x", coords.x)
       formData.append("y", coords.y)
+      formData.append("x_pct", coords.xPct)
+      formData.append("y_pct", coords.yPct)
       formData.append("page", coords.page)
     }
 
@@ -381,6 +521,70 @@ const FirmarPDFDF = () => {
 
   const totalPaginasFirmadas = Object.keys(multiCoords).length
 
+  // Renderizado reutilizable del recuadro de sello (porcentaje relativo al canvas)
+  const renderStampBox = (stamp, isTemporary) => {
+    const color = isTemporary ? "#196C87" : "#2e7d32"
+    return (
+      <Box
+        onMouseDown={isTemporary ? handleStampMouseDown : undefined}
+        sx={{
+          position: "absolute",
+          left: `${stamp.xPct * 100}%`,
+          top: `${stamp.yPct * 100}%`,
+          width: `${stamp.wPct * 100}%`,
+          height: `${stamp.hPct * 100}%`,
+          border: isTemporary ? `2px dashed ${color}` : `2px solid ${color}`,
+          backgroundColor: isTemporary ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.95)",
+          boxShadow: "0 4px 10px rgba(0,0,0,0.3)",
+          borderRadius: "4px",
+          display: "flex",
+          alignItems: "center",
+          padding: "2px 4px",
+          boxSizing: "border-box",
+          zIndex: isTemporary ? 10 : 9,
+          cursor: isTemporary ? "move" : "default",
+          pointerEvents: isTemporary ? "auto" : "none",
+          userSelect: "none",
+          overflow: "hidden",
+        }}
+      >
+        <Box
+          sx={{
+            height: "85%",
+            aspectRatio: "1 / 1",
+            border: `1px solid ${color}`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            mr: 0.75,
+            flexShrink: 0,
+          }}
+        >
+          <QrCode2Icon sx={{ fontSize: "clamp(14px, 2vw, 26px)", color }} />
+        </Box>
+        <Box sx={{ overflow: "hidden", lineHeight: 1.1 }}>
+          <Typography
+            variant="caption"
+            sx={{ fontSize: "clamp(6px, 0.75vw, 8px)", display: "block", color: "#555", whiteSpace: "nowrap" }}
+          >
+            Firmado electrónicamente por:
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              fontSize: "clamp(7px, 0.85vw, 9px)",
+              fontWeight: "bold",
+              color: isTemporary ? "#000" : color,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {isTemporary ? "FIRMA ELECTRÓNICA" : "FIRMA FIJADA"}
+          </Typography>
+        </Box>
+      </Box>
+    )
+  }
+
   return (
     <ThemeProvider theme={theme}>
       <Header />
@@ -397,15 +601,50 @@ const FirmarPDFDF = () => {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              flexWrap: "wrap",
+              gap: 1,
             }}
           >
             <Typography variant="h6">
               {stampMode === "MULTI" ? "Estampado Multipágina" : "Ubicación de Firma"} - Página {currentPage} de{" "}
               {maxPages}
             </Typography>
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={0.5} alignItems="center">
+              <Tooltip title="Alejar">
+                <span>
+                  <IconButton
+                    color="inherit"
+                    size="small"
+                    onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                    disabled={zoom <= 0.5}
+                  >
+                    <ZoomOutIcon fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title="Ajustar a ventana">
+                <IconButton color="inherit" size="small" onClick={() => setZoom(1)}>
+                  <FitScreenIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Acercar">
+                <span>
+                  <IconButton
+                    color="inherit"
+                    size="small"
+                    onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                    disabled={zoom >= 2.5}
+                  >
+                    <ZoomInIcon fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Typography variant="caption" sx={{ mx: 1, minWidth: "38px", textAlign: "center" }}>
+                {Math.round(zoom * 100)}%
+              </Typography>
               <IconButton
                 color="inherit"
+                size="small"
                 onClick={() => {
                   setCurrentPage((p) => Math.max(1, p - 1))
                   setTempStamp(null)
@@ -416,6 +655,7 @@ const FirmarPDFDF = () => {
               </IconButton>
               <IconButton
                 color="inherit"
+                size="small"
                 onClick={() => {
                   setCurrentPage((p) => Math.min(maxPages, p + 1))
                   setTempStamp(null)
@@ -427,155 +667,68 @@ const FirmarPDFDF = () => {
             </Stack>
           </DialogTitle>
           <DialogContent
-            sx={{ p: 0, height: "75vh", position: "relative", overflow: "hidden", backgroundColor: "#525659" }}
+            ref={containerRef}
+            sx={{
+              p: 2,
+              height: "75vh",
+              position: "relative",
+              overflow: "auto",
+              backgroundColor: "#525659",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "flex-start",
+            }}
           >
+            {/* Contenedor ajustado exactamente al tamaño del canvas del PDF */}
             <Box
-              onClick={handlePdfClick}
-              sx={{ cursor: "crosshair", width: "100%", height: "100%", position: "relative", overflow: "hidden" }}
+              ref={overlayRef}
+              onMouseDown={handleOverlayMouseDown}
+              onMouseMove={handleOverlayMouseMove}
+              sx={{
+                position: "relative",
+                display: "inline-block",
+                width: canvasSize.width > 0 ? `${canvasSize.width}px` : "auto",
+                height: canvasSize.height > 0 ? `${canvasSize.height}px` : "auto",
+                margin: "auto",
+                cursor: "crosshair",
+                boxShadow: "0 6px 20px rgba(0,0,0,0.45)",
+                backgroundColor: "#ffffff",
+                userSelect: "none",
+              }}
             >
-              <iframe
-                key={currentPage}
-                title="Preview"
-                src={`${previewUrl}#page=${currentPage}&view=Fit&toolbar=0&navpanes=0&scrollbar=0`}
-                width="100%"
-                height="100%"
-                style={{ border: "none", pointerEvents: "none", overflow: "hidden" }}
-              />
+              <canvas ref={canvasRef} style={{ display: "block" }} />
 
-              {/* Capa invisible para atrapar clics */}
-              <Box sx={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", zIndex: 5 }} />
-
-              {/* DIBUJADO DE PREVISUALIZACIÓN DEL SELLO (TEMPORAL ANTES DE ACEPTAR) */}
-              {tempStamp && tempStamp.page === currentPage && (
+              {renderingPage && (
                 <Box
                   sx={{
                     position: "absolute",
-                    left: tempStamp.renderBox.left,
-                    top: tempStamp.renderBox.top,
-                    width: tempStamp.renderBox.width,
-                    height: tempStamp.renderBox.height,
-                    border: "2px dashed #196C87",
-                    backgroundColor: "rgba(255, 255, 255, 0.92)",
-                    boxShadow: "0 4px 10px rgba(0,0,0,0.3)",
-                    borderRadius: "4px",
+                    inset: 0,
                     display: "flex",
                     alignItems: "center",
-                    padding: "4px",
-                    zIndex: 10,
-                    pointerEvents: "none",
+                    justifyContent: "center",
+                    backgroundColor: "rgba(255,255,255,0.6)",
+                    zIndex: 20,
                   }}
                 >
-                  <Box
-                    sx={{
-                      width: "36px",
-                      height: "36px",
-                      border: "1px solid #333",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      mr: 1,
-                    }}
-                  >
-                    <QrCode2Icon sx={{ fontSize: "28px", color: "#196C87" }} />
-                  </Box>
-                  <Box sx={{ overflow: "hidden" }}>
-                    <Typography variant="caption" sx={{ fontSize: "8px", display: "block", color: "#555" }}>
-                      Firmado electrónicamente por:
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontSize: "9px", fontWeight: "bold", color: "#000" }}>
-                      FIRMA ELECTRÓNICA
-                    </Typography>
-                  </Box>
+                  <CircularProgress size={36} />
                 </Box>
               )}
 
-              {/* DIBUJADO DE FIRMA FIJADA EN ESTA PÁGINA (MODO MULTI) */}
-              {stampMode === "MULTI" && multiCoords[currentPage] && !tempStamp && (
-                <Box
-                  sx={{
-                    position: "absolute",
-                    left: multiCoords[currentPage].renderBox.left,
-                    top: multiCoords[currentPage].renderBox.top,
-                    width: multiCoords[currentPage].renderBox.width,
-                    height: multiCoords[currentPage].renderBox.height,
-                    border: "2px solid #2e7d32",
-                    backgroundColor: "rgba(255, 255, 255, 0.95)",
-                    boxShadow: "0 4px 10px rgba(0,0,0,0.3)",
-                    borderRadius: "4px",
-                    display: "flex",
-                    alignItems: "center",
-                    padding: "4px",
-                    zIndex: 9,
-                    pointerEvents: "none",
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: "36px",
-                      height: "36px",
-                      border: "1px solid #2e7d32",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      mr: 1,
-                    }}
-                  >
-                    <QrCode2Icon sx={{ fontSize: "28px", color: "#2e7d32" }} />
-                  </Box>
-                  <Box sx={{ overflow: "hidden" }}>
-                    <Typography variant="caption" sx={{ fontSize: "8px", display: "block", color: "#555" }}>
-                      Firmado electrónicamente por:
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontSize: "9px", fontWeight: "bold", color: "#2e7d32" }}>
-                      FIRMA FIJADA
-                    </Typography>
-                  </Box>
-                </Box>
-              )}
+              {/* PREVISUALIZACIÓN TEMPORAL (ARRASTRABLE) */}
+              {tempStamp && tempStamp.page === currentPage && renderStampBox(tempStamp, true)}
 
-              {/* DIBUJADO DE FIRMA FIJADA (MODO SINGLE) */}
-              {stampMode === "SINGLE" && coords.renderBox && coords.page === currentPage - 1 && !tempStamp && (
-                <Box
-                  sx={{
-                    position: "absolute",
-                    left: coords.renderBox.left,
-                    top: coords.renderBox.top,
-                    width: coords.renderBox.width,
-                    height: coords.renderBox.height,
-                    border: "2px solid #2e7d32",
-                    backgroundColor: "rgba(255, 255, 255, 0.95)",
-                    boxShadow: "0 4px 10px rgba(0,0,0,0.3)",
-                    borderRadius: "4px",
-                    display: "flex",
-                    alignItems: "center",
-                    padding: "4px",
-                    zIndex: 9,
-                    pointerEvents: "none",
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: "36px",
-                      height: "36px",
-                      border: "1px solid #2e7d32",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      mr: 1,
-                    }}
-                  >
-                    <QrCode2Icon sx={{ fontSize: "28px", color: "#2e7d32" }} />
-                  </Box>
-                  <Box sx={{ overflow: "hidden" }}>
-                    <Typography variant="caption" sx={{ fontSize: "8px", display: "block", color: "#555" }}>
-                      Firmado electrónicamente por:
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontSize: "9px", fontWeight: "bold", color: "#2e7d32" }}>
-                      FIRMA FIJADA
-                    </Typography>
-                  </Box>
-                </Box>
-              )}
+              {/* FIRMA FIJADA EN ESTA PÁGINA (MODO MULTI) */}
+              {stampMode === "MULTI" &&
+                multiCoords[currentPage] &&
+                !tempStamp &&
+                renderStampBox(multiCoords[currentPage], false)}
+
+              {/* FIRMA FIJADA (MODO SINGLE) */}
+              {stampMode === "SINGLE" &&
+                coords &&
+                coords.page === currentPage - 1 &&
+                !tempStamp &&
+                renderStampBox(coords, false)}
             </Box>
           </DialogContent>
           <DialogActions sx={{ p: 2, justifyContent: "space-between" }}>
@@ -695,7 +848,7 @@ const FirmarPDFDF = () => {
                       color="info"
                       fullWidth
                       sx={{ height: "56px" }}
-                      disabled={!pdfPrincipal}
+                      disabled={!pdfPrincipal || !pdfDoc}
                       onClick={() => handleOpenPreviewModal("SINGLE")}
                     >
                       UBICAR FIRMA EN UNA PÁGINA
@@ -709,7 +862,7 @@ const FirmarPDFDF = () => {
                       fullWidth
                       startIcon={<LayersIcon />}
                       sx={{ height: "56px" }}
-                      disabled={!pdfPrincipal}
+                      disabled={!pdfPrincipal || !pdfDoc}
                       onClick={() => handleOpenPreviewModal("MULTI")}
                     >
                       UBICAR FIRMAS EN MÚLTIPLES PÁGINAS
@@ -718,7 +871,7 @@ const FirmarPDFDF = () => {
 
                   {/* RESUMEN DE UBICACIÓN */}
                   <Grid item xs={12}>
-                    {stampMode === "SINGLE" && coords.x > 0 && (
+                    {stampMode === "SINGLE" && coords && (
                       <Alert severity="info">
                         Firma individual configurada para estamparse en <b>Página {coords.page + 1}</b>.
                       </Alert>
@@ -752,7 +905,7 @@ const FirmarPDFDF = () => {
                       onClick={handleFirmarVisual}
                       disabled={
                         !pdfPrincipal ||
-                        (stampMode === "SINGLE" && coords.x <= 0) ||
+                        (stampMode === "SINGLE" && !coords) ||
                         (stampMode === "MULTI" && totalPaginasFirmadas === 0) ||
                         (!isGerente && !hasGlobalFirma) ||
                         (isGerente && tipoFirmaGerente === "MANUAL" && (!password || !p12File))

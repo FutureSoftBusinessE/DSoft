@@ -1,13 +1,13 @@
-from flask import request
-
-from flask_jwt_extended import get_jwt, jwt_required
-from sqlalchemy import text
 from datetime import datetime
 
+from flask import request
+from flask_jwt_extended import get_jwt, jwt_required
+from sqlalchemy import text
+
 from app.ContraCliDF import bp
-from app.extensions import db
 from app.db import get_session
-from error_handling import api_endpoint, ValidationError
+from app.extensions import db
+from error_handling import ValidationError, api_endpoint
 
 
 @bp.route("/createContraCliDF", methods=["POST"])
@@ -23,11 +23,10 @@ def createContraCliDF():
     now = datetime.now()
     fecha_pura = now.strftime("%Y-%m-%d 00:00:00")
     hora_pura = now.strftime("1900-01-01 %H:%M:%S")
-    # Para el código nemotécnico necesitamos el año en 4 y 2 dígitos
     anio_actual = now.year
     anio_2_digitos = now.strftime("%y")
+
     data = request.get_json()
-    # Datos de Cabecera
     clicodigo = str(data.get("clicodigo", "")).strip().upper()[:6]
     clicodigoFac = str(data.get("clicodigoFac", "")).strip().upper()[:6]
     concodigo = str(data.get("concodigo", "")).strip().upper()[:3]
@@ -38,12 +37,16 @@ def createContraCliDF():
     confecinifac = data.get("confecinifac")
     confrecuencia = str(data.get("confrecuencia", "MENSUAL")).strip().upper()[:10]
     convalor = float(data.get("convalor", 0.0))
-    # Extracción de Tablas Hijas
+    concodorigen_raw = str(data.get("concodorigen") or "").strip().upper()[:18]
+    concodorigen = concodorigen_raw if concodorigen_raw else None
+
     servicios = data.get("servicios", [])
     periodos = data.get("periodos", [])
 
     if not clicodigo or not concodigo:
         raise ValidationError("Cliente y Tipo de Contrato son obligatorios.")
+    if not confecinicio or not confecfin:
+        raise ValidationError("Las fechas de Inicio y Fin del contrato son obligatorias.")
     if len(servicios) == 0:
         raise ValidationError("Debe ingresar al menos un Servicio para generar el Contrato.")
     if len(periodos) == 0:
@@ -62,26 +65,34 @@ def createContraCliDF():
                 FROM cgpdpto
                 WHERE ciacodigo = :cia AND dptoanio = :anio
                   AND dptocodigo = 'CXC' AND doccodigo = 'CO'
-            """
+                """
             )
             seq_res = connection.execute(seq_query, {"cia": sCodCia, "anio": anio_actual}).mappings().fetchone()
             if not seq_res:
                 raise ValidationError(f"No existe una secuencia configurada en cgpdpto para el año {anio_actual} (CXC-CO).")
+
             nuevo_secuencial = int(seq_res["dptonumsec"]) + 1
-            # Construcción estricta: doccodigo(CO) + locservidor(A) + dptoanio(26) + dptonumsec(000001) + localidad(01)
             doccodigo = "CO"
             locservidor = "A"
-            # Default según su requerimiento
             localidad = "01"
             secuencia_formateada = str(nuevo_secuencial).zfill(6)
-            concodcontrato = f"{doccodigo}{locservidor}{anio_2_digitos}{secuencia_formateada}{localidad}"
-            # Validación de duplicidad por si acaso hubo un salto manual en la tabla
-            check_exist = connection.execute(text("SELECT concodcontrato FROM cxcccontratos WHERE ciacodigo = :cia AND concodcontrato = :con"), {"cia": sCodCia, "con": concodcontrato}).fetchone()
+            concodcontrato = f"{doccodigo}{locservidor}{anio_2_digitos}" f"{secuencia_formateada}{localidad}"
+
+            check_exist = connection.execute(
+                text(
+                    """
+                    SELECT concodcontrato
+                    FROM cxcccontratos
+                    WHERE ciacodigo = :cia AND concodcontrato = :con
+                    """
+                ),
+                {"cia": sCodCia, "con": concodcontrato},
+            ).fetchone()
             if check_exist:
                 raise ValidationError(f"Error de colisión: El contrato '{concodcontrato}' ya existe en la base de datos.")
 
             # ---------------------------------------------------------
-            # 2. INSERCIÓN DE CABECERA (cxcccontratos)
+            # 2. INSERCIÓN DE CABECERA (cxcccontratos) -> Estado 'P'
             # ---------------------------------------------------------
             insert_cabecera = text(
                 """
@@ -89,14 +100,16 @@ def createContraCliDF():
                     ciacodigo, concodcontrato, condescri, clicodigo, concodigo,
                     constatus, confecinicio, confecfin, confecfirma, confecinifac,
                     confrecuencia, convalor, confecisys, conhorisys, conusuisys,
-                    conestisys, confecmsys, conhormsys, conusumsys, conestmsys, clicodigoFac
+                    conestisys, confecmsys, conhormsys, conusumsys, conestmsys,
+                    clicodigoFac, concodorigen
                 ) VALUES (
                     :ciacodigo, :concodcontrato, :condescri, :clicodigo, :concodigo,
-                    'A', :confecinicio, :confecfin, :confecfirma, :confecinifac,
+                    'P', :confecinicio, :confecfin, :confecfirma, :confecinifac,
                     :confrecuencia, :convalor, :fecisys, :horisys, :usuisys,
-                    :estisys, :fecmsys, :hormsys, :usumsys, :estmsys, :clicodigoFac
+                    :estisys, :fecmsys, :hormsys, :usumsys, :estmsys,
+                    :clicodigoFac, :concodorigen
                 )
-            """
+                """
             )
             connection.execute(
                 insert_cabecera,
@@ -121,6 +134,7 @@ def createContraCliDF():
                     "usumsys": sUsuario,
                     "estmsys": sNomEst,
                     "clicodigoFac": clicodigoFac,
+                    "concodorigen": concodorigen,
                 },
             )
 
@@ -130,16 +144,16 @@ def createContraCliDF():
             connection.execute(
                 text(
                     """
-                UPDATE cgpdpto SET dptonumsec = :nuevo
-                WHERE ciacodigo = :cia AND dptoanio = :anio
-                  AND dptocodigo = 'CXC' AND doccodigo = 'CO'
-            """
+                    UPDATE cgpdpto SET dptonumsec = :nuevo
+                    WHERE ciacodigo = :cia AND dptoanio = :anio
+                      AND dptocodigo = 'CXC' AND doccodigo = 'CO'
+                    """
                 ),
                 {"nuevo": nuevo_secuencial, "cia": sCodCia, "anio": anio_actual},
             )
 
             # ---------------------------------------------------------
-            # 4. INSERCIÓN DEL DETALLE DE SERVICIOS (cxctcontratos)
+            # 4. INSERCIÓN DEL DETALLE DE SERVICIOS (cxctcontratos) -> Estado 'P'
             # ---------------------------------------------------------
             insert_detalle = text(
                 """
@@ -149,12 +163,12 @@ def createContraCliDF():
                     confecisys, conhorisys, conusuisys, conestisys,
                     confecmsys, conhormsys, conusumsys, conestmsys
                 ) VALUES (
-                    :ciacodigo, :concodcontrato, :consecuen, 'A', :invcodigo,
+                    :ciacodigo, :concodcontrato, :consecuen, 'P', :invcodigo,
                     :artcodigo, :artdescri, :concantidad, :convalor, :contotal,
                     :fecisys, :horisys, :usuisys, :estisys,
                     :fecmsys, :hormsys, :usumsys, :estmsys
                 )
-            """
+                """
             )
             for index, item in enumerate(servicios, start=1):
                 connection.execute(
@@ -181,7 +195,7 @@ def createContraCliDF():
                 )
 
             # ---------------------------------------------------------
-            # 5. INSERCIÓN DE LOS PERÍODOS A FACTURAR (cxctcontratosperiodos)
+            # 5. INSERCIÓN DE LOS PERÍODOS A FACTURAR (cxctcontratosperiodos) -> Estado 'P'
             # ---------------------------------------------------------
             insert_periodos = text(
                 """
@@ -190,11 +204,11 @@ def createContraCliDF():
                     confecisys, conhorisys, conusuisys, conestisys,
                     confecmsys, conhormsys, conusumsys, conestmsys
                 ) VALUES (
-                    :ciacodigo, :concodcontrato, :consecuen, :conmes, :conanio, :constatus,
+                    :ciacodigo, :concodcontrato, :consecuen, :conmes, :conanio, 'P',
                     :fecisys, :horisys, :usuisys, :estisys,
                     :fecmsys, :hormsys, :usumsys, :estmsys
                 )
-            """
+                """
             )
             for index, per in enumerate(periodos, start=1):
                 connection.execute(
@@ -205,7 +219,6 @@ def createContraCliDF():
                         "consecuen": index,
                         "conmes": int(per.get("conmes", 0)),
                         "conanio": int(per.get("conanio", 0)),
-                        "constatus": str(per.get("constatus", "A")).strip().upper()[:1],
                         "fecisys": fecha_pura,
                         "horisys": hora_pura,
                         "usuisys": sUsuario,
@@ -217,5 +230,4 @@ def createContraCliDF():
                     },
                 )
 
-    # El frontend leerá este mensaje, ahora incluye el número dinámico generado
-    return {"data": f"Contrato {concodcontrato} generado y guardado exitosamente."}
+    return {"data": f"Contrato {concodcontrato} generado en estado PENDIENTE exitosamente."}

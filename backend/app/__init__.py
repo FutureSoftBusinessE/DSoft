@@ -411,6 +411,10 @@ def create_app(config_class=Config):
 
     app.register_blueprint(ResumenProductividad_bp, url_prefix="/ResumenProductividad")
 
+    from app.AprobacionContraCliDF import bp as AprobacionContraCliDF_bp
+
+    app.register_blueprint(AprobacionContraCliDF_bp, url_prefix="/AprobacionContraCliDF")
+
     # ************************************************************
     #  RUTAS BASE Y HERRAMIENTAS DE DESARROLLO (SOLO LOCAL)
     # ************************************************************
